@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>مركز نورا لصيانة الحاسب الآلي</title>
+    <style>
+        /* إعدادات الخط والخلفية */
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: url('https://images.unsplash.com/photo-1597872200969-2b65d56bd16b?auto=format&fit=crop&w=1920&q=80') no-repeat center center fixed;
+            background-size: cover;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: #fff;
+            overflow: hidden;
+        }
+
+        /* تأثير الزجاج المائي الشفاف */
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.8);
+            border-radius: 25px;
+            padding: 25px;
+            width: 90%;
+            max-width: 600px;
+            transition: all 0.5s ease;
+        }
+
+        /* شاشة الاسم */
+        #name-screen {
+            text-align: center;
+        }
+
+        #name-screen input {
+            width: 80%;
+            padding: 15px;
+            margin: 20px 0;
+            border-radius: 12px;
+            border: 1px solid rgba(255,255,255,0.3);
+            background: rgba(255, 255, 255, 0.1);
+            color: #fff;
+            font-size: 18px;
+            outline: none;
+            text-align: center;
+        }
+
+        /* شاشة الدردشة */
+        #chat-screen {
+            height: 85vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        #chat-box {
+            flex-grow: 1;
+            overflow-y: auto;
+            margin: 15px 0;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 15px;
+        }
+
+        .message {
+            padding: 12px 18px;
+            border-radius: 18px;
+            max-width: 85%;
+            line-height: 1.6;
+            font-size: 15px;
+            word-wrap: break-word;
+        }
+
+        .user-msg {
+            background: linear-gradient(135deg, rgba(40, 167, 69, 0.7), rgba(30, 120, 50, 0.7));
+            align-self: flex-start;
+            border-bottom-right-radius: 2px;
+        }
+
+        .bot-msg {
+            background: linear-gradient(135deg, rgba(0, 123, 255, 0.7), rgba(0, 80, 180, 0.7));
+            align-self: flex-end;
+            border-bottom-left-radius: 2px;
+        }
+
+        .input-area {
+            display: flex;
+            gap: 10px;
+        }
+
+        .input-area input {
+            flex-grow: 1;
+            padding: 12px;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            background: rgba(255, 255, 255, 0.1);
+            color: #fff;
+            outline: none;
+        }
+
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 25px;
+            border-radius: 12px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.3s;
+        }
+
+        button:hover { background: #0056b3; }
+
+        /* سكرول بار أنيق */
+        #chat-box::-webkit-scrollbar { width: 5px; }
+        #chat-box::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 10px; }
+    </style>
+</head>
+<body>
+
+    <div id="name-screen" class="glass-panel">
+        <h2 style="color: #4db8ff;">🛠️ مساعد الصيانة الذكي</h2>
+        <p>أهلاً بكِ في نظام الدعم الفني المتطور</p>
+        <input type="text" id="username-input" placeholder="اكتبي اسمك هنا..." onkeypress="if(event.key==='Enter') startChat()">
+        <br>
+        <button onclick="startChat()">دخول النظام</button>
+    </div>
+
+    <div id="chat-screen" class="glass-panel" style="display: none;">
+        <h3 id="welcome-header" style="margin: 0; color: #4db8ff; font-size: 16px;"></h3>
+        <div id="chat-box"></div>
+        <div class="input-area">
+            <input type="text" id="chat-input" placeholder="اسألي عن أعطال المازربورد، المعالج، أو أي قطعة..." onkeypress="if(event.key==='Enter') sendMessage()">
+            <button onclick="sendMessage()">إرسال</button>
+        </div>
+    </div>
+
+    <script>
+        const API_KEY = "AIzaSyBH3_kDNqVEBRcgVHqEzKKiBGXtVF90zvc";
+        const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${API_KEY}`;
+        
+        let userName = "";
+        let chatHistory = [];
+
+        const systemInstruction = `أنت مهندس صيانة محترف وخبير تقني. اسم المستخدم هو ${userName}. 
+        مهمتك تقديم حلول دقيقة للأعطال التالية: المازربورد الحديثة، المعالج، الأقراص الصلبة (HDD/SSD)، اللابتوب والموبايل، السوفت وير، الأمن السيبراني، الشاشات، الطابعات، الكاميرات، والبطاريات. 
+        عند الإجابة، ابدأ دائماً بخطوات الفحص الأولي ثم الحلول التقنية المتقدمة. كن ودوداً جداً.`;
+
+        function startChat() {
+            const name = document.getElementById('username-input').value.trim();
+            if (!name) return alert("من فضلكِ أدخلي الاسم");
+            userName = name;
+            document.getElementById('name-screen').style.display = 'none';
+            document.getElementById('chat-screen').style.display = 'flex';
+            document.getElementById('welcome-header').innerText = `المستخدم: ${userName} | حالة النظام: متصل`;
+            
+            appendMessage("bot", `أهلاً بكِ يا ${userName} في مركز الصيانة. كيف يمكنني مساعدتكِ تقنياً اليوم؟`);
+        }
+
+        function appendMessage(sender, text) {
+            const chatBox = document.getElementById('chat-box');
+            const msgDiv = document.createElement('div');
+            msgDiv.className = `message ${sender}-msg`;
+            msgDiv.innerHTML = text.replace(/\n/g, '<br>');
+            chatBox.appendChild(msgDiv);
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        async function sendMessage() {
+            const input = document.getElementById('chat-input');
+            const text = input.value.trim();
+            if (!text) return;
+
+            appendMessage('user', text);
+            input.value = "";
+
+            // إضافة رسالة انتظار
+            const tempId = "loading";
+            appendMessage('bot', '<span id="loading">جاري تحليل المشكلة...</span>');
+
+            try {
+                const response = await fetch(API_URL, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        contents: [...chatHistory, { role: "user", parts: [{ text: systemInstruction + "\nالمستخدم يسأل: " + text }] }]
+                    })
+                });
+
+                const data = await response.json();
+                document.getElementById('loading').parentElement.remove();
+
+                if (data.error) {
+                    appendMessage('bot', `خطأ من جوجل: ${data.error.message}`);
+                } else if (data.candidates) {
+                    const answer = data.candidates[0].content.parts[0].text;
+                    appendMessage('bot', answer);
+                    chatHistory.push({ role: "user", parts: [{ text: text }] });
+                    chatHistory.push({ role: "model", parts: [{ text: answer }] });
+                }
+            } catch (err) {
+                document.getElementById('loading').parentElement.remove();
+                appendMessage('bot', "فشل الاتصال. تأكدي من مفتاح API أو جربي تشغيل الملف باستخدام Live Server.");
+            }
+        }
+    </script>
+</body>
+</html>
